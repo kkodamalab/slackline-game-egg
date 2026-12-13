@@ -5,7 +5,7 @@ import { playDuration,physicsSettings } from '../src/config.js';
 import { FeedbackEvents, GameAudio, SpeechPlayer, audioSettings } from '../src/audio.js';
 import { giftRects,giftDefaults } from '../src/gift.js';
 import { giftURL,validManifest,pngBytes,transferLimits } from '../src/gift-transfer.js';
-import { objectSVG } from '../src/art.js';
+import { emojiObjects } from '../src/art.js';
 for(const duration of [5,30,60])for(const gameMode of ['KEEP','STAR','SURVIVAL'])test(`${gameMode} ${duration}s freezes duration, ends, and records CSV`,()=>{
  const g=new SeesawGame('easy',{gameMode,duration});for(let n=0;n<duration*120+120;n++)g.step(1/120,{rawAngle:0,relativeAngle:0});
  assert.ok(g.done);assert.ok(Math.abs(g.elapsed-duration)<1e-7);assert.equal(g.stars,gameMode==='STAR'?Math.floor(duration/2):0);assert.equal(g.summary().configuredDuration,duration);assert.ok(toCSV(g.samples).includes('configuredDuration'));assert.equal(g.samples[0].configuredDuration,duration);
@@ -14,7 +14,7 @@ test('duration validation, configured survival fall, and legacy ball equivalence
  for(const n of [0,4,6,61,NaN,Infinity])assert.throws(()=>playDuration(n));
  const g=new SeesawGame('hard',{gameMode:'SURVIVAL',duration:5});g.position=1;g.velocity=1;g.step(1/120,{rawAngle:30,relativeAngle:30});assert.ok(g.done);assert.equal(g.drops,1);
  for(const k of ['SOCCER_BALL','BASKETBALL'])assert.deepEqual(physicsSettings('hard',k),physicsSettings('hard','BALL'));
- assert.notEqual(objectSVG('SOCCER_BALL'),objectSVG('BASKETBALL'));assert.ok(objectSVG('SOCCER_BALL').includes('ball-edge'));
+ assert.equal(emojiObjects.SOCCER_BALL,'⚽');assert.equal(emojiObjects.BASKETBALL,'🏀');
 });
 test('alert levels, cooldown, returning safe, drop, star and countdown events',()=>{
  const f=new FeedbackEvents(),g={position:.69,elapsed:0,stars:0,drops:0,streak:0,isSafe:false,respawn:0,duration:30,done:false};

@@ -198,8 +198,8 @@ test('UI fixes: two image methods, emoji selection, responsive contacts and shar
  const page=await pageFor();try{
  assert.equal(await page.locator('#object-title').count(),0);assert.equal(await page.locator('#setup h1').textContent(),'シーソーゲーム');
  assert.equal(await page.locator('[data-object^="MY_"]').count(),0);assert.equal(await page.locator('[data-object^="IMAGE_"]').count(),2);
- await page.selectOption('#object-style','emoji');
- for(const type of ['EGG','SOCCER_BALL','BASKETBALL','APPLE','CHICK','PEAR','CHESTNUT','MAPLE','LEAF','PUMPKIN','MUSHROOM']){await page.click(`[data-object="${type}"]`);assert.equal(await page.locator(`[data-object="${type}"] canvas, [data-object="${type}"] svg`).count(),1);}
+ assert.equal(await page.locator('#object-style').count(),0);
+ for(const type of ['EGG','SOCCER_BALL','BASKETBALL','APPLE','CHICK','PEAR','CHESTNUT','MAPLE','LEAF','PUMPKIN','MUSHROOM']){await page.click(`[data-object="${type}"]`);assert.equal(await page.locator(`[data-object="${type}"] canvas`).count(),1);}
  for(const [width,height] of [[390,844],[1100,850],[844,390]]){
  await page.setViewportSize({width,height});await page.locator('#play-duration').fill('5');await page.locator('#play-duration').dispatchEvent('input');await pcStart(page,'KEEP','SOCCER_BALL');
  for(const tilt of ['0','-30','30']){
@@ -223,15 +223,71 @@ test('participant confirmation erases game and gift photos, research data and pr
  page.once('dialog',d=>d.accept());await page.click('#new-participant');assert.equal(await page.locator('#setup').isVisible(),true);assert.equal(await page.locator('[data-object^="IMAGE_"] img').count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem('keep-the-egg:last-trial')),null);assert.equal(await page.locator('#metrics').textContent(),'');assert.equal(await page.locator('[data-level="hard"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#audio-effects-volume').inputValue(),'25');assert.equal(await page.locator('#play-duration').inputValue(),'5');assert.equal(await page.locator('#gift-consent').isChecked(),false);assert.equal(await page.locator('#gift-transfer').isVisible(),false);assert.deepEqual(page.errors,[]);
  }finally{await page.close();}
 });
-test('both sports balls in SVG and emoji roll above tilted board and separate only when falling',async()=>{
+test('both sports balls in emoji roll above tilted board and separate only when falling',async()=>{
  const page=await pageFor();try{
- for(const style of ['svg','emoji'])for(const type of ['SOCCER_BALL','BASKETBALL']){
- await page.selectOption('#object-style',style);await page.locator('#play-duration').fill('30');await page.locator('#play-duration').dispatchEvent('input');await pcStart(page,'KEEP',type);
- assert.equal(await page.locator(style==='svg'?'#egg svg':'#egg canvas').count(),1);
+ for(const type of ['SOCCER_BALL','BASKETBALL']){
+ await page.locator('#play-duration').fill('30');await page.locator('#play-duration').dispatchEvent('input');await pcStart(page,'KEEP',type);
+ assert.equal(await page.locator('#egg canvas').count(),1);
  const before=await page.locator('#egg').evaluate(e=>e.style.transform);await page.locator('#tilt').fill('30');await page.locator('#tilt').dispatchEvent('input');await page.clock.runFor(800);assert.notEqual(await page.locator('#egg').evaluate(e=>e.style.transform),before);
  let falling=false;for(let n=0;n<100;n++){await page.clock.runFor(100);if(await page.locator('#egg').evaluate(e=>Number(e.style.opacity)<.95)){falling=true;break;}}
  assert.ok(falling);await page.clock.runFor(1600);await page.locator('#tilt').fill('0');await page.locator('#tilt').dispatchEvent('input');await page.clock.runFor(32);assert.equal(await page.locator('#egg').evaluate(e=>e.style.opacity),'1');await page.click('#pause');await page.click('#quit');
  }
  assert.deepEqual(page.errors,[]);
  }finally{await page.close();}
+});
+
+const winter = [
+ ['SANTA','🎅','サンタ'], ['CHRISTMAS_TREE','🎄','クリスマスツリー'],
+ ['SNOWMAN','⛄','雪だるま'], ['SNOWFLAKE','❄️','雪の結晶'], ['PRESENT','🎁','プレゼント']
+];
+test('winter cards fit and accept taps on desktop and mobile', async()=>{
+ for(const viewport of [{width:1100,height:850},{width:390,height:844},{width:320,height:568}]){
+  const page=await browser.newPage({viewport,hasTouch:true});
+  try {
+   await page.goto(origin);
+   for(const [type,emoji,label] of winter){
+    const card=page.locator(`[data-object="${type}"]`);
+    assert.equal(await card.textContent(),label);
+    await card.tap({timeout:5000});
+    assert.equal(await card.getAttribute('aria-pressed'),'true');
+    assert.equal(await card.locator('canvas').getAttribute('aria-label'),emoji);
+    const box=await card.boundingBox();
+    assert.ok(box.x>=0 && box.x+box.width<=viewport.width);
+    assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=el.closest('fieldset').getBoundingClientRect().bottom));
+   }
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && scrollY>0));
+  } finally {await page.close();}
+ }
+});
+for(const [type,emoji] of winter)test(`winter ${type}: contact, tilt, pause, fall and replay`,async()=>{
+ const page=await pageFor();
+ try {
+  await pcStart(page,'SURVIVAL',type);
+  const egg=page.locator('#egg canvas');
+  assert.equal(await egg.getAttribute('aria-label'),emoji);
+  assert.ok(await egg.evaluate(c=>c.getContext('2d').getImageData(0,252,256,4).data.some((v,i)=>i%4===3 && v>16)));
+  const x=()=>page.locator('#egg').evaluate(el=>parseFloat(el.style.left));
+  const center=await x();
+  await page.locator('#tilt').fill('-30');
+  await page.clock.runFor(700);
+  assert.ok(await x()<center);
+  await page.click('#pause');
+  const paused=await x();
+  await page.clock.runFor(1000);
+  assert.equal(await x(),paused);
+  await page.click('#resume');
+  await page.locator('#tilt').fill('30');
+  await page.clock.runFor(1500);
+  assert.ok(await x()>center);
+  await page.clock.runFor(8000);
+  assert.equal(JSON.parse(await page.locator('#metrics').textContent()).dropCount,1);
+  await page.click('#again');
+  await page.clock.runFor(32);
+  await page.click('#center');
+  await page.click('#start');
+  await page.clock.runFor(3100);
+  assert.ok(await egg.isVisible());
+  assert.equal(await egg.getAttribute('aria-label'),emoji);
+  assert.deepEqual(page.errors,[]);
+ } finally {await page.close();}
 });
