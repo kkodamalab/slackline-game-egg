@@ -18,7 +18,6 @@ const giftEditor = new GiftEditor(() => discardImages());
 const countdown=new StartCountdown();
 const leaves=new LeafEffects($('leaf-background'),$('leaf-flights'));
 let countdownLabel='', startBannerUntil=0;
-let objectStyle = 'svg';
 let duration = 30;
 let difficulty = 'easy', mode = 'phone', phase = 'setup', game = null, paused = false;
 let needsCenter = false, accumulator = 0, previous = 0, wakeLock = null, requestingLock = false;
@@ -146,9 +145,9 @@ $('start').addEventListener('click', () => {
   if (!fresh() || !input().calibrated) { $('status').textContent = '入力を確認して、まんなかを設定してね。'; return; }
   if (isImageObject(objectType) && !images[objectType]) { $('status').textContent = '写真や作品をえらんでね。'; return; }
   const audioReady=audio.unlock(); audio.reset(); stopPhoto(); game = new SeesawGame(difficulty, { gameMode, objectType, inputMode: mode, duration });
-  renderObject($('egg'),objectType,images[objectType],objectStyle); paused = false; needsCenter = false;
+  renderObject($('egg'),objectType,images[objectType]); paused = false; needsCenter = false;
   trialMetadata = { preparedAt: new Date().toISOString(), startedAt: null, inputMode: mode, baselineAngle: input().baselineAngle,
-    roomId: mode === 'phone' ? phoneHost.room : null, controllerInputType: mode === 'phone' ? input().inputType : null, controllerCalibrationKey: mode === 'phone' ? phoneHost.calibrationKey() : null, gameMode, objectType, objectStyle, configuredDuration: duration, sensitivity: bodyInput.sensitivity, inputInverted: mode === 'body' && bodyInput.invert, filterAlpha: config.alpha, sampleInterval: config.sampleInterval, difficulty, settings: { ...game.settings } };
+    roomId: mode === 'phone' ? phoneHost.room : null, controllerInputType: mode === 'phone' ? input().inputType : null, controllerCalibrationKey: mode === 'phone' ? phoneHost.calibrationKey() : null, gameMode, objectType, objectStyle: 'emoji', configuredDuration: duration, sensitivity: bodyInput.sensitivity, inputInverted: mode === 'body' && bodyInput.invert, filterAlpha: config.alpha, sampleInterval: config.sampleInterval, difficulty, settings: { ...game.settings } };
   accumulator = 0; previous = performance.now(); const preparedAt=previous; countdown.start(preparedAt); countdownLabel=''; leaves.reset(); $('start').disabled=true; show('countdown'); countdownDisplay('3',false); render();
   audioReady.then(()=>{if(phase==='countdown' && countdown.startedAt===preparedAt && countdownLabel==='3')audio.tone('countdown');});
 });
@@ -204,7 +203,7 @@ function finish() {
   $('result').classList.toggle('perfect',perfect);
   $('result-title').textContent = perfect ? 'だいせいこう！' : 'よく がんばったね！';
   $('result-message').textContent = gameMode === 'SURVIVAL' && !perfect ? 'もういちど、チャレンジ！' : `${objects[objectType].label}と なかよくなれたね。`;
-  renderObject($('result-object'),objectType,images[objectType],objectStyle);
+  renderObject($('result-object'),objectType,images[objectType]);
   const summary = game.summary();
   $('metrics').textContent = JSON.stringify({ ...trialMetadata, ...summary }, null, 2);
   try {
@@ -265,7 +264,7 @@ for (const [type,info] of Object.entries(objects)) {
   const button = document.createElement('button'); button.dataset.object = type; button.setAttribute('aria-pressed',String(type === objectType));
   const preview = document.createElement('span');
   if (isImageObject(type)) { preview.className = 'custom-icon'; preview.textContent = type === 'IMAGE_CAMERA' ? '📷' : '▧'; }
-  else renderObject(preview,type,null,objectStyle);
+  else renderObject(preview,type);
   button.append(preview,document.createTextNode(info.selectionLabel || info.label)); button.addEventListener('click',() => chooseObject(type)); $('object-choices').append(button);
 }
 document.querySelectorAll('[data-game-mode]').forEach(button => button.addEventListener('click',() => {
@@ -342,7 +341,7 @@ function discardImages() {
   renderObject($('egg'),objectType); $('gift-canvas').getContext('2d').clearRect(0,0,$('gift-canvas').width,$('gift-canvas').height); $('gift-save').disabled = true;
 }
 $('discard-images').addEventListener('click',discardImages);
-function openGift() { show('gift'); const data=giftData(game,images);data.objectStyle=objectStyle; giftEditor.open(data); window.dispatchEvent(new CustomEvent('photo-gift:preview',{detail:data})); }
+function openGift() { show('gift'); const data=giftData(game,images); giftEditor.open(data); window.dispatchEvent(new CustomEvent('photo-gift:preview',{detail:data})); }
 $('gift-open').addEventListener('click',openGift);
 $('gift-back').addEventListener('click',() => show('result'));
 $('play-duration').addEventListener('input',() => { duration=Number($('play-duration').value); updateSetupArt(); });
@@ -371,5 +370,3 @@ const feedbackTimer = setInterval(() => { if (mode === 'phone') phoneHost.feedba
 phoneHost.start();
 $('play-duration').disabled = false; $('mode').disabled = false; $('game-mode').disabled = false; $('difficulty').disabled = false;
 document.body.dataset.appReady = 'true';
-
-$('object-style').addEventListener('change',()=>{objectStyle=$('object-style').value;for(const b of document.querySelectorAll('[data-object]'))if(!isImageObject(b.dataset.object))renderObject(b.firstChild,b.dataset.object,null,objectStyle);});
